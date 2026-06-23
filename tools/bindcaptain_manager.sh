@@ -1027,9 +1027,16 @@ bc.create_cname() {
         sed -i "/^${_al_esc}[[:space:]]/d" "$zone_file"
     fi
     
+    # Normalize target: if it contains a dot it's an FQDN — ensure trailing dot so
+    # BIND doesn't append $ORIGIN to it. A bare label (no dot) is intentionally
+    # relative (e.g. "dsm1" → same zone), leave it alone.
+    if [[ "$target" == *.* && "$target" != *. ]]; then
+        target="${target}."
+    fi
+
     # Backup zone file
     __backup_zone "$domain"
-    
+
     # Add new CNAME record
     local record_line="${alias}                 IN      CNAME   ${target}"
     
@@ -1037,8 +1044,7 @@ bc.create_cname() {
     if grep -q "; CNAME Records" "$zone_file"; then
         sed -i "/; CNAME Records/a\\$record_line" "$zone_file"
     elif grep -q "; A Records" "$zone_file"; then
-        # Insert after A Records section
-        sed -i "/; A Records/,/^$/a\\$record_line" "$zone_file"
+        sed -i "/; A Records/a\\$record_line" "$zone_file"
     else
         __append_zone_record "$zone_file" "$domain" "$record_line"
     fi
